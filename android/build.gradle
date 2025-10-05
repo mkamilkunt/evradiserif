@@ -1,5 +1,65 @@
+
+rootProject.buildDir = '../build'
+subprojects {
+    project.buildDir = "${rootProject.buildDir}/${project.name}"
+}
+
+// Ensure Kotlin compile tasks use a supported JVM target (avoid Unknown Kotlin JVM target: 21)
+// Some plugins (especially third-party ones) may request a newer jvmTarget; force it to 17 here.
+subprojects {
+    afterEvaluate { project ->
+        try {
+            if (project.hasProperty('android')) {
+                project.android {
+                    if (namespace == null) {
+                        namespace project.group
+                    }
+
+                    // Require a modern compile SDK for Java 9+ source compatibility
+                    try {
+                        // Use 34 to match the app's targetSdk (or a safe modern SDK)
+                        compileSdkVersion = 35
+                    } catch (ignored) {}
+
+                    // Align Android project's Java and Kotlin targets to Java 17
+                    try {
+                        compileOptions {
+                            sourceCompatibility = JavaVersion.VERSION_17
+                            targetCompatibility = JavaVersion.VERSION_17
+                        }
+                    } catch (ignored) {}
+
+                    // Some AGP versions expose kotlinOptions under android
+                    try {
+                        kotlinOptions {
+                            jvmTarget = '17'
+                        }
+                    } catch (ignored) {}
+
+                    // If the Kotlin DSL for toolchain is available, set it as well
+                    try {
+                        kotlin {
+                            jvmToolchain(17)
+                        }
+                    } catch (ignored) {}
+                }
+            }
+
+            project.plugins.withType(org.jetbrains.kotlin.gradle.plugin.KotlinBasePluginWrapper) {
+                project.tasks.withType(org.jetbrains.kotlin.gradle.tasks.KotlinCompile).configureEach { task ->
+                    if (task.respondsTo('getKotlinOptions')) {
+                        task.kotlinOptions.jvmTarget = '17'
+                    }
+                }
+            }
+        } catch (e) {
+            // If Kotlin classes aren't on the classpath for some projects, ignore and continue.
+        }
+    }
+}
+
 buildscript {
-    ext.kotlin_version = '1.7.10'
+    ext.kotlin_version = '2.2.10'
     repositories {
         google()
         mavenCentral()
@@ -17,10 +77,6 @@ allprojects {
     }
 }
 
-rootProject.buildDir = '../build'
-subprojects {
-    project.buildDir = "${rootProject.buildDir}/${project.name}"
-}
 subprojects {
     project.evaluationDependsOn(':app')
 }

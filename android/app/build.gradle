@@ -30,31 +30,35 @@ if (keystorePropertiesFile.exists()) {
 
 
 android {
-    namespace "com.example.evradiserif"
+    namespace 'com.example.evradiserif'
     compileSdkVersion flutter.compileSdkVersion
     ndkVersion flutter.ndkVersion
 
     compileOptions {
-        sourceCompatibility JavaVersion.VERSION_1_8
-        targetCompatibility JavaVersion.VERSION_1_8
+        sourceCompatibility JavaVersion.VERSION_17
+        targetCompatibility JavaVersion.VERSION_17
     }
 
     kotlinOptions {
-        jvmTarget = '1.8'
+        jvmTarget = '17'
     }
-
+    kotlin {
+        jvmToolchain(17)
+    }
     sourceSets {
         main.java.srcDirs += 'src/main/kotlin'
     }
 
     defaultConfig {
-        applicationId "org.vuslat.evrad"
+        applicationId "com.example.evradiserif"
         // You can update the following values to match your application needs.
         // For more information, see: https://docs.flutter.dev/deployment/android#reviewing-the-gradle-build-configuration.
-        minSdkVersion 21
-        targetSdkVersion 34
+        minSdkVersion flutter.minSdkVersion
+        targetSdkVersion 35
         versionCode flutterVersionCode.toInteger()
         versionName flutterVersionName
+        // Enable multidex for apps with many methods or plugin dependencies
+        multiDexEnabled true
     }
 
    signingConfigs {
@@ -76,8 +80,12 @@ android {
     }
 }
 
+dependencies {
+    // Enable AndroidX Multidex support
+    implementation 'androidx.multidex:multidex:2.0.1'
+}
+
 flutter {
     source '../..'
 }
 
-dependencies {}

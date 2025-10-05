@@ -19,7 +19,7 @@ publish_to: 'none' # Remove this line if you wish to publish to pub.dev
 version: 4.0.7+126
 
 environment:
-  sdk: '>=3.2.3 <4.0.0'
+  sdk: '>=3.5.0 <4.0.0'
 
 # Dependencies specify other packages that your package needs in order to work.
 # To automatically upgrade your package dependencies to the latest versions
@@ -38,15 +38,16 @@ dependencies:
   path_provider: ^2.1.1
   flutter_pdfview: ^1.3.2
   shared_preferences: ^2.2.2
-  assets_audio_player: ^3.1.1
+  # assets_audio_player: 3.0.8
   flutter_downloader: ^1.11.6
   flutter_easyloading: ^3.0.5
-  permission_handler: ^11.1.0
-  wakelock: ^0.6.2
-  toast: ^0.2.9
+  permission_handler: ^12.0.1
+  wakelock_plus: ^1.4.0
+  toast: ^0.3.0
   flutter_native_splash: ^2.4.0
-  device_info_plus: ^8.2.2
-  flutter_launcher_icons: ^0.13.1
+  device_info_plus: ^12.1.0
+  flutter_launcher_icons: ^0.14.4
+  just_audio: ^0.10.5
 
 dev_dependencies:
   flutter_test:
@@ -57,7 +58,7 @@ dev_dependencies:
   # activated in the `analysis_options.yaml` file located at the root of your
   # package. See that file for information about deactivating specific lint
   # rules and activating additional ones.
-  flutter_lints: ^2.0.0
+  flutter_lints: ^6.0.0
 
 flutter_launcher_icons:
   image_path: "assets/images/icon.png"
@@ -87,6 +88,7 @@ flutter:
     - assets/pdfFiles/evrad_AR.pdf
     - assets/pdfFiles/evrad_TR.pdf
     - assets/images/icon.png
+    - assets/audio/evrad.mp3
 
   # To add assets to your application, add an assets section, like this:
   # assets:

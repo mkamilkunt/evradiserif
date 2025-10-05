@@ -1,28 +1,59 @@
 import 'dart:async';
 import 'dart:io';
+import 'dart:ui' as ui;
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:toast/toast.dart';
 import 'package:path_provider/path_provider.dart';
 import 'package:flutter_pdfview/flutter_pdfview.dart';
 import 'package:shared_preferences/shared_preferences.dart';
-import 'package:assets_audio_player/assets_audio_player.dart';
+import 'package:just_audio/just_audio.dart';
+
+// import 'package:assets_audio_player/assets_audio_player.dart';
 // import 'package:simple_splashscreen/simple_splashscreen.dart';
 import 'package:flutter_downloader/flutter_downloader.dart';
 import 'package:flutter_easyloading/flutter_easyloading.dart';
 import 'package:permission_handler/permission_handler.dart';
-import 'package:wakelock/wakelock.dart';
+// import 'package:wakelock/wakelock.dart';
+import 'package:wakelock_plus/wakelock_plus.dart';
 import 'package:flutter_native_splash/flutter_native_splash.dart';
 import 'package:device_info_plus/device_info_plus.dart';
 
-void main() async {
-  WidgetsBinding widgetsBinding = WidgetsFlutterBinding.ensureInitialized();
-  FlutterNativeSplash.preserve(widgetsBinding: widgetsBinding);
-  SystemChrome.setEnabledSystemUIMode(SystemUiMode.manual, overlays: []);
-  await FlutterDownloader.initialize(debug: true);
 
-  runApp(const MyAppStart());
-  configLoading();
+void main() async {
+  // Global error handlers so crashes are printed to the console for diagnosis.
+  WidgetsFlutterBinding.ensureInitialized();
+
+  // Catch Flutter framework errors
+  FlutterError.onError = (FlutterErrorDetails details) {
+    FlutterError.presentError(details);
+    // You can also forward errors to a logging service here.
+    // Print for local debugging
+    print('FlutterError.onError: ${details.exceptionAsString()}');
+    print(details.stack);
+  };
+
+  // Catch uncaught asynchronous errors
+  ui.PlatformDispatcher.instance.onError = (error, stack) {
+    print('PlatformDispatcher.onError: $error');
+    print(stack);
+    return true; // handled
+  };
+
+  // Zone to catch all uncaught Dart errors
+  await runZonedGuarded(() async {
+    WidgetsBinding widgetsBinding = WidgetsFlutterBinding.ensureInitialized();
+    FlutterNativeSplash.preserve(widgetsBinding: widgetsBinding);
+    SystemChrome.setEnabledSystemUIMode(SystemUiMode.manual, overlays: []);
+    await FlutterDownloader.initialize(debug: true);
+
+    runApp(const MyAppStart());
+    configLoading();
+  }, (error, stack) {
+    // This catches errors in the Dart zone (async errors, etc.)
+    print('Uncaught zone error: $error');
+    print(stack);
+  });
 }
 
 void configLoading() {
@@ -75,8 +106,10 @@ class HomePage extends StatefulWidget {
 class _HomePageState extends State<HomePage> {
   Future<String>? pathPDF;
   Future<String>? pathPDFTurk;
+  Future<String>? pathMP3;
   late String filePDF;
   late String filePDFtr;
+  late String fileMP3;
 
   // fetch PDF files
   // void fetchFiles() async {
@@ -98,6 +131,7 @@ class _HomePageState extends State<HomePage> {
   void fetchFiles() async {
     var file1 = await fromAsset('assets/pdfFiles/evrad_AR.pdf', 'evrad_AR.pdf');
     var file2 = await fromAsset('assets/pdfFiles/evrad_TR.pdf', 'evrad_TR.pdf');
+    var file3 = await fromAsset('assets/audio/evrad.mp3', 'evrad.mp3');
 
     if (mounted) {
       setState(() {
@@ -105,8 +139,11 @@ class _HomePageState extends State<HomePage> {
         print("Mounted state reached.");
         filePDF = file1.path;
         filePDFtr = file2.path;
+        fileMP3 = file3.path;
+
         pathPDF = Future<String>.value(file1.path);
         pathPDFTurk = Future<String>.value(file2.path);
+        pathMP3 = Future<String>.value(file3.path);
       });
     } else {
       print("Mounted state not reached.");
@@ -236,14 +273,14 @@ class PDFScreen extends StatefulWidget {
   final String path;
   final String pathTurk;
 
-  const PDFScreen({Key? key, required this.path, required this.pathTurk})
-      : super(key: key);
+  const PDFScreen({super.key, required this.path, required this.pathTurk});
 
   @override
   _PDFScreenState createState() => _PDFScreenState();
 }
 
-final AssetsAudioPlayer _assetsAudioPlayer = AssetsAudioPlayer();
+// final AssetsAudioPlayer _assetsAudioPlayer = AssetsAudioPlayer();
+final player = AudioPlayer(); 
 
 class _PDFScreenState extends State<PDFScreen> with WidgetsBindingObserver {
   final _key = GlobalKey<ScaffoldState>();
@@ -2576,7 +2613,7 @@ class _PDFScreenState extends State<PDFScreen> with WidgetsBindingObserver {
   @override
   Widget build(BuildContext context) {
     Orientation orien = MediaQuery.of(context).orientation;
-    Wakelock.enable();
+    WakelockPlus.enable();
     bool screen = orien == Orientation.portrait ? true : false;
     return Scaffold(
       resizeToAvoidBottomInset: false,
@@ -2601,27 +2638,29 @@ class _PDFScreenState extends State<PDFScreen> with WidgetsBindingObserver {
                         pages = pages!;
                         isReady = true;
                         if (hasSoundfilePath) {
-                          _assetsAudioPlayer.open(
-                              Audio.file('$_localPath/evrad.mp3'),
-                              showNotification: true,
-                              autoStart: false);
-                          _assetsAudioPlayer.currentPosition.listen((data) {
-                            print(
-                                "${selectedDuration['endMinute']}:${selectedDuration['endSecond']}---${data.inMinutes}:${data.inSeconds >= 60 ? data.inSeconds % 60 : data.inSeconds}");
-                            if (data.inMinutes.toString() ==
-                                    selectedDuration['endMinute'].toString() &&
-                                (data.inSeconds >= 60
-                                            ? data.inSeconds % 60
-                                            : data.inSeconds)
-                                        .toString() ==
-                                    selectedDuration['endSecond'].toString()) {
-                              print("sonraki sayfa");
-                              isplayingControl = true;
-                              _Pdfcontroller.setPage(currentPage - 1);
-                              Future.delayed(
-                                  const Duration(milliseconds: 750), () {});
-                            }
-                          });
+                          // final duration =  player.setUrl('$_localPath/evrad.mp3');
+
+                          // _assetsAudioPlayer.open(
+                          //     Audio.file('$_localPath/evrad.mp3'),
+                          //     showNotification: true,
+                          //     autoStart: false);
+                          // _assetsAudioPlayer.currentPosition.listen((data) {
+                          //   print(
+                          //       "${selectedDuration['endMinute']}:${selectedDuration['endSecond']}---${data.inMinutes}:${data.inSeconds >= 60 ? data.inSeconds % 60 : data.inSeconds}");
+                          //   if (data.inMinutes.toString() ==
+                          //           selectedDuration['endMinute'].toString() &&
+                          //       (data.inSeconds >= 60
+                          //                   ? data.inSeconds % 60
+                          //                   : data.inSeconds)
+                          //               .toString() ==
+                          //           selectedDuration['endSecond'].toString()) {
+                          //     print("sonraki sayfa");
+                          //     isplayingControl = true;
+                          //     _Pdfcontroller.setPage(currentPage - 1);
+                          //     Future.delayed(
+                          //         const Duration(milliseconds: 750), () {});
+                          //   }
+                          // });
                         }
                       });
                     },
@@ -2664,7 +2703,8 @@ class _PDFScreenState extends State<PDFScreen> with WidgetsBindingObserver {
                           pageplaying = false;
                           if (isplayingControl == false) {
                             icon = Icons.play_arrow;
-                            _assetsAudioPlayer.pause();
+                            // _assetsAudioPlayer.pause();
+                            // player.pause();
                           }
                           selectedDuration =
                               pageSoundDurations.elementAt(248 - currentPage);
@@ -2753,36 +2793,36 @@ class _PDFScreenState extends State<PDFScreen> with WidgetsBindingObserver {
                               isReady = true;
                               if (hasSoundfilePath &&
                                   selectedDuration == null) {
-                                if (_assetsAudioPlayer.isPlaying.value ==
-                                    false) {
-                                  _assetsAudioPlayer.open(
-                                      Audio.file('$_localPath/evrad.mp3'),
-                                      showNotification: true,
-                                      autoStart: false);
-                                  _assetsAudioPlayer.currentPosition
-                                      .listen((data) {
-                                    if (selectedDuration != null) {
-                                      print(
-                                          "${selectedDuration['endMinute']}:${selectedDuration['endSecond']}---${data.inMinutes}:${data.inSeconds >= 60 ? data.inSeconds % 60 : data.inSeconds}");
-                                      if (data.inMinutes.toString() ==
-                                              selectedDuration['endMinute']
-                                                  .toString() &&
-                                          (data.inSeconds >= 60
-                                                      ? data.inSeconds % 60
-                                                      : data.inSeconds)
-                                                  .toString() ==
-                                              selectedDuration['endSecond']
-                                                  .toString()) {
-                                        print("sonraki sayfa");
-                                        isplayingControl = true;
-                                        _Pdfcontroller.setPage(currentPage - 1);
-                                        Future.delayed(
-                                            const Duration(milliseconds: 750),
-                                            () {});
-                                      }
-                                    }
-                                  });
-                                }
+                                // if (_assetsAudioPlayer.isPlaying.value ==
+                                //     false) {
+                                //   _assetsAudioPlayer.open(
+                                //       Audio.file('$_localPath/evrad.mp3'),
+                                //       showNotification: true,
+                                //       autoStart: false);
+                                //   _assetsAudioPlayer.currentPosition
+                                //       .listen((data) {
+                                //     if (selectedDuration != null) {
+                                //       print(
+                                //           "${selectedDuration['endMinute']}:${selectedDuration['endSecond']}---${data.inMinutes}:${data.inSeconds >= 60 ? data.inSeconds % 60 : data.inSeconds}");
+                                //       if (data.inMinutes.toString() ==
+                                //               selectedDuration['endMinute']
+                                //                   .toString() &&
+                                //           (data.inSeconds >= 60
+                                //                       ? data.inSeconds % 60
+                                //                       : data.inSeconds)
+                                //                   .toString() ==
+                                //               selectedDuration['endSecond']
+                                //                   .toString()) {
+                                //         print("sonraki sayfa");
+                                //         isplayingControl = true;
+                                //         _Pdfcontroller.setPage(currentPage - 1);
+                                //         Future.delayed(
+                                //             const Duration(milliseconds: 750),
+                                //             () {});
+                                //       }
+                                //     }
+                                //   });
+                                // }
                               }
                             });
                           },
@@ -2826,7 +2866,8 @@ class _PDFScreenState extends State<PDFScreen> with WidgetsBindingObserver {
                                 pageplaying = false;
                                 if (isplayingControl == false) {
                                   icon = Icons.play_arrow;
-                                  _assetsAudioPlayer.pause();
+                                  // _assetsAudioPlayer.pause();
+                                  // player.pause();
                                 }
                                 selectedDuration = pageSoundDurations
                                     .elementAt(248 - currentPage);
@@ -3466,25 +3507,25 @@ class _PDFScreenState extends State<PDFScreen> with WidgetsBindingObserver {
           : FloatingActionButton(
               backgroundColor: Colors.orange,
               onPressed: () {
-                selectedDuration ??= pageSoundDurations.elementAt(2);
-                _requestDownload();
-                if (hasSoundfilePath) {
-                  setState(() {
-                    if (pageplaying == false) {
-                      selectedDuration =
-                          pageSoundDurations.elementAt(248 - currentPage);
-                      _assetsAudioPlayer.seek(Duration(
-                          minutes: selectedDuration['startMinute'],
-                          seconds: selectedDuration['startSecond'],
-                          milliseconds: selectedDuration['startMilliSecond']));
-                      pageplaying = true;
-                    }
-                    icon = icon == Icons.play_arrow
-                        ? Icons.pause
-                        : Icons.play_arrow;
-                  });
-                  _assetsAudioPlayer.playOrPause();
-                }
+                // selectedDuration ??= pageSoundDurations.elementAt(2);
+                // _requestDownload();
+                // if (hasSoundfilePath) {
+                //   setState(() {
+                //     if (pageplaying == false) {
+                //       selectedDuration =
+                //           pageSoundDurations.elementAt(248 - currentPage);
+                //       player.seek(Duration(
+                //           minutes: selectedDuration['startMinute'],
+                //           seconds: selectedDuration['startSecond'],
+                //           milliseconds: selectedDuration['startMilliSecond']));
+                //       pageplaying = true;
+                //     }
+                //     icon = icon == Icons.play_arrow
+                //         ? Icons.pause
+                //         : Icons.play_arrow;
+                //   });
+                //   player.pause();
+                // }
               },
               child: Icon(icon),
             ),
@@ -3565,7 +3606,7 @@ class _PDFScreenState extends State<PDFScreen> with WidgetsBindingObserver {
     }
   }
 
-  showAlertDialog(BuildContext context) async {
+  Future<void> showAlertDialog(BuildContext context) async {
     List<Widget> favItems = <Widget>[];
     SharedPreferences prefs = await SharedPreferences.getInstance();
     List<String> listNames = prefs.getStringList("favListNames") ?? <String>[];
@@ -3613,7 +3654,7 @@ class _PDFScreenState extends State<PDFScreen> with WidgetsBindingObserver {
     );
   }
 
-  showMenu() {
+  void showMenu() {
     showModalBottomSheet(
         context: context,
         builder: (BuildContext context) {
@@ -3686,8 +3727,8 @@ class _PDFScreenState extends State<PDFScreen> with WidgetsBindingObserver {
                                       label: '$readSpeed',
                                       onChanged: (value) {
                                         setState(() {
-                                          _assetsAudioPlayer
-                                              .setPlaySpeed(value);
+                                          // player
+                                          //     .setSpeed(value);
                                           readSpeed = value;
                                         });
                                       },
@@ -3786,15 +3827,15 @@ class _AreyousureDialogState extends State<AreyousureDialog> {
         Row(mainAxisAlignment: MainAxisAlignment.center, children: <Widget>[
       TextButton(
         style: ButtonStyle(
-          foregroundColor: MaterialStateProperty.all<Color>(Colors.blue),
+          foregroundColor: WidgetStateProperty.all<Color>(Colors.blue),
         ),
         onPressed: () => Navigator.pop(context, true),
         child: const Text('İPTAL'),
       ),
       TextButton(
         style: ButtonStyle(
-          backgroundColor: MaterialStateProperty.all<Color>(Colors.blue),
-          foregroundColor: MaterialStateProperty.all<Color>(Colors.white),
+          backgroundColor: WidgetStateProperty.all<Color>(Colors.blue),
+          foregroundColor: WidgetStateProperty.all<Color>(Colors.white),
         ),
         onPressed: () {
           downloadmp3();
@@ -3805,7 +3846,7 @@ class _AreyousureDialogState extends State<AreyousureDialog> {
   }
 
   void downloadmp3() async {
-    _assetsAudioPlayer.pause();
+    // player.pause();
     await EasyLoading.show(
       status: 'Ses dosyası indiriliyor...',
       maskType: EasyLoadingMaskType.black,
@@ -3827,23 +3868,23 @@ class _AreyousureDialogState extends State<AreyousureDialog> {
           hasSoundfilePath = true;
           currentPage = 248;
           _Pdfcontroller.setPage(248);
-          _assetsAudioPlayer.open(Audio.file('$_localPath/evrad.mp3'),
-              showNotification: true, autoStart: false);
+          // player.open(Audio.file('$_localPath/evrad.mp3'),
+              // showNotification: true, autoStart: false);
 
-          _assetsAudioPlayer.currentPosition.listen((data) {
-            print(
-                "${selectedDuration['endMinute']}:${selectedDuration['endSecond']}---${data.inMinutes}:${data.inSeconds >= 60 ? data.inSeconds % 60 : data.inSeconds}");
-            if (data.inMinutes.toString() ==
-                    selectedDuration['endMinute'].toString() &&
-                (data.inSeconds >= 60 ? data.inSeconds % 60 : data.inSeconds)
-                        .toString() ==
-                    selectedDuration['endSecond'].toString()) {
-              print("sonraki sayfa");
-              isplayingControl = true;
-              _Pdfcontroller.setPage(currentPage - 1);
-              Future.delayed(const Duration(milliseconds: 750), () {});
-            }
-          });
+          // _assetsAudioPlayer.currentPosition.listen((data) {
+          //   print(
+          //       "${selectedDuration['endMinute']}:${selectedDuration['endSecond']}---${data.inMinutes}:${data.inSeconds >= 60 ? data.inSeconds % 60 : data.inSeconds}");
+          //   if (data.inMinutes.toString() ==
+          //           selectedDuration['endMinute'].toString() &&
+          //       (data.inSeconds >= 60 ? data.inSeconds % 60 : data.inSeconds)
+          //               .toString() ==
+          //           selectedDuration['endSecond'].toString()) {
+          //     print("sonraki sayfa");
+          //     isplayingControl = true;
+          //     _Pdfcontroller.setPage(currentPage - 1);
+          //     Future.delayed(const Duration(milliseconds: 750), () {});
+          //   }
+          // });
         }
       });
     });
@@ -3904,7 +3945,7 @@ class _DynamicDialogState extends State<DynamicDialog> {
     getItem();
   }
 
-  getItem() async {
+  Future<void> getItem() async {
     List<Widget> favItems = <Widget>[];
     SharedPreferences prefs = await SharedPreferences.getInstance();
     List<String> listNames = prefs.getStringList("favListNames") ?? <String>[];
